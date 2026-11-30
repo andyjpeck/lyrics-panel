@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Lyrics Panel</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="song-header">
+        <div class="song-meta">
+          <h1 id="song-title" class="song-title">Lyrics Panel</h1>
+          <p id="song-subtitle" class="song-subtitle">
+            Click any lyric in chat to view complete lyrics
+          </p>
+        </div>
+        <button
+          id="ytmusic-btn"
+          type="button"
+          class="ytmusic-btn"
+          disabled
+        >
+          <span class="ytmusic-icon" aria-hidden="true">▶</span>
+          <span>Play on YouTube Music</span>
+        </button>
+      </header>
+
+      <div class="tabs-bar" role="tablist" aria-label="Lyrics Panel Views">
+        <button
+          type="button"
+          role="tab"
+          id="tab-lyrics"
+          class="tab-btn"
+          aria-selected="true"
+        >
+          Lyrics
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-history"
+          class="tab-btn"
+          aria-selected="false"
+        >
+          History
+        </button>
+      </div>
+
+      <main class="panels">
+        <section
+          id="panel-lyrics"
+          role="tabpanel"
+          aria-labelledby="tab-lyrics"
+          tabindex="0"
+          class="panel"
+        >
+          <div id="lyrics-status" class="status-banner" hidden></div>
+          <div id="lyrics-content" class="lyrics-content">
+            <p class="empty-state">
+              Click a lyric link in any chat response to load the full song lyrics here.
+            </p>
+          </div>
+          <footer id="lyrics-source" class="lyrics-source" hidden></footer>
+        </section>
+
+        <section
+          id="panel-history"
+          role="tabpanel"
+          aria-labelledby="tab-history"
+          hidden
+          class="panel"
+        >
+          <div class="history-toolbar">
+            <span class="history-count" id="history-count">0 songs</span>
+            <button type="button" id="clear-history-btn" class="clear-btn">
+              Clear history
+            </button>
+          </div>
+          <ul id="history-list" class="history-list"></ul>
+        </section>
+      </main>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

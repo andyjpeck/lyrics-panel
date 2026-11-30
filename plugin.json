@@ -1,0 +1,11 @@
+{
+  "name": "lyrics-panel",
+  "displayName": "Lyrics Panel",
+  "version": "1.0.0",
+  "description": "Click musical lyrics in chat responses to open a side panel with complete song lyrics, history, and one-click YouTube Music autoplay.",
+  "suggestedPrompts": [
+    "Explain how event loops work with a subtle song lyric",
+    "Review my recent changes and weave in a fitting lyric",
+    "Help me debug this function with a classic rock lyric"
+  ]
+}
