@@ -135,7 +135,7 @@ async function loadSong({ song, artist = '', lyric = '' }) {
     if (artist) params.set('artist', artist);
     if (lyric) params.set('lyric', lyric);
 
-    const res = await fetch(`/api/song?${params.toString()}`);
+    const res = await fetch(`./api/song?${params.toString()}`);
     if (!res.ok) {
       throw new Error(`Server returned ${res.status}`);
     }
@@ -149,7 +149,7 @@ async function loadSong({ song, artist = '', lyric = '' }) {
 
 async function loadHistory() {
   try {
-    const res = await fetch('/api/history');
+    const res = await fetch('./api/history');
     const data = await res.json();
     const items = Array.isArray(data.items) ? data.items : [];
 
@@ -202,14 +202,14 @@ async function loadHistory() {
 }
 
 clearHistoryBtn.addEventListener('click', async () => {
-  await fetch('/api/history', { method: 'DELETE' });
+  await fetch('./api/history', { method: 'DELETE' });
   loadHistory();
 });
 
 ytmBtn.addEventListener('click', async () => {
   if (!currentYouTubeMusicUrl) return;
   try {
-    const res = await fetch('/api/open-ytmusic', {
+    const res = await fetch('./api/open-ytmusic', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: currentYouTubeMusicUrl }),
@@ -223,7 +223,7 @@ ytmBtn.addEventListener('click', async () => {
 });
 
 function subscribeToLiveSelection() {
-  const events = new EventSource('/api/events');
+  const events = new EventSource('./api/events');
   events.addEventListener('song-selected', (event) => {
     try {
       const data = JSON.parse(event.data);
@@ -251,7 +251,7 @@ async function init() {
 
   // Load the most recently selected song from current.json / history.json
   try {
-    const res = await fetch('/api/latest');
+    const res = await fetch('./api/latest');
     const data = await res.json();
     if (data?.song) {
       renderLyrics(data);
