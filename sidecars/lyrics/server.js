@@ -71,6 +71,7 @@ async function serveStatic(reqPath, res) {
 export function createLyricsServer(options = {}) {
   const dataDir =
     options.dataDir ||
+    process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR ||
     path.join(os.homedir(), '.gemini', 'config', 'lyrics-panel-data');
   const cacheFile = path.join(dataDir, 'lyrics-cache.json');
   const historyFile = path.join(dataDir, 'history.json');
@@ -182,7 +183,12 @@ const isMain =
   import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
 
 if (isMain) {
-  const port = Number(process.env.PORT || process.env.SIDECAR_PORT || 3847);
+  const port = Number(
+    process.env.ANTIGRAVITY_SIDECAR_WEB_PORT ||
+      process.env.PORT ||
+      process.env.SIDECAR_PORT ||
+      3847
+  );
   const server = createLyricsServer();
   server.listen(port, '127.0.0.1', () => {
     const addr = server.address();
