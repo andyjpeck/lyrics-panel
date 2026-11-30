@@ -222,7 +222,23 @@ ytmBtn.addEventListener('click', async () => {
   }
 });
 
+function subscribeToLiveSelection() {
+  const events = new EventSource('/api/events');
+  events.addEventListener('song-selected', (event) => {
+    try {
+      const data = JSON.parse(event.data);
+      if (data?.song) {
+        loadSong({ song: data.song, artist: data.artist, lyric: data.lyric });
+      }
+    } catch {
+      // Ignore malformed event payloads
+    }
+  });
+}
+
 async function init() {
+  subscribeToLiveSelection();
+
   const params = new URLSearchParams(window.location.search);
   const song = params.get('song');
   const artist = params.get('artist') || '';
@@ -233,17 +249,12 @@ async function init() {
     return;
   }
 
-  // If opened without query params, load the most recent song from history if present
+  // Load the most recently selected song from current.json / history.json
   try {
-    const res = await fetch('/api/history');
+    const res = await fetch('/api/latest');
     const data = await res.json();
-    if (Array.isArray(data.items) && data.items.length > 0) {
-      const latest = data.items[0];
-      await loadSong({
-        song: latest.song,
-        artist: latest.artist,
-        lyric: latest.lyric,
-      });
+    if (data?.song) {
+      renderLyrics(data);
     }
   } catch {
     // Keep default empty state

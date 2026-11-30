@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "lyrics-panel": {
+      "command": "node",
+      "args": ["mcp/server.js"]
+    }
+  }
+}

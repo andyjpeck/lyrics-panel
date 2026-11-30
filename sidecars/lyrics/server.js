@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fetchLyrics, findMatchingLineIndex } from './lib/lyrics.js';
 import { resolveYouTubeMusicUrl } from './lib/ytmusic.js';
 import { createHistoryStore } from './lib/history.js';
+import { createCurrentSongStore } from './lib/current.js';
 import { openInBrowser } from './lib/open-browser.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -75,9 +76,41 @@ export function createLyricsServer(options = {}) {
     path.join(os.homedir(), '.gemini', 'config', 'lyrics-panel-data');
   const cacheFile = path.join(dataDir, 'lyrics-cache.json');
   const historyFile = path.join(dataDir, 'history.json');
+  const currentFile = path.join(dataDir, 'current.json');
   const history = createHistoryStore(historyFile);
+  const currentStore = createCurrentSongStore(currentFile);
   const fetchImpl = options.fetchImpl || fetch;
   const openBrowserImpl = options.openBrowserImpl || openInBrowser;
+
+  async function resolveSongPayload({ song, artist = '', lyric = '' }) {
+    const [lyricsData, ytData] = await Promise.all([
+      fetchLyrics({ song, artist, cacheFile, fetchImpl }),
+      resolveYouTubeMusicUrl({ song, artist, fetchImpl }),
+    ]);
+
+    const matchLineIndex = findMatchingLineIndex(lyricsData.lyrics, lyric);
+
+    await history.add({
+      song: lyricsData.song || song,
+      artist: lyricsData.artist || artist,
+      lyric,
+      youtubeMusicUrl: ytData.url,
+    });
+
+    return {
+      song: lyricsData.song || song,
+      artist: lyricsData.artist || artist,
+      album: lyricsData.album,
+      durationSeconds: lyricsData.durationSeconds,
+      lyric,
+      matchLineIndex,
+      lyrics: lyricsData.lyrics,
+      source: lyricsData.source,
+      cached: lyricsData.cached,
+      youtubeMusicUrl: ytData.url,
+      isDirectWatch: ytData.isDirectWatch,
+    };
+  }
 
   return http.createServer(async (req, res) => {
     try {
@@ -85,6 +118,46 @@ export function createLyricsServer(options = {}) {
 
       if (req.method === 'GET' && url.pathname === '/api/health') {
         sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/latest') {
+        const current = await currentStore.get();
+        if (current?.song) {
+          sendJson(res, 200, await resolveSongPayload(current));
+          return;
+        }
+        const items = await history.list();
+        if (items.length > 0 && items[0].song) {
+          sendJson(res, 200, await resolveSongPayload(items[0]));
+          return;
+        }
+        sendJson(res, 200, { song: null });
+        return;
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/events') {
+        res.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+        });
+        res.write(': connected\n\n');
+
+        let lastUpdatedAt = (await currentStore.get())?.updatedAt || '';
+        const timer = setInterval(async () => {
+          try {
+            const current = await currentStore.get();
+            if (current?.song && current.updatedAt && current.updatedAt !== lastUpdatedAt) {
+              lastUpdatedAt = current.updatedAt;
+              res.write(`event: song-selected\ndata: ${JSON.stringify(current)}\n\n`);
+            }
+          } catch {
+            // Ignore transient read errors
+          }
+        }, 600);
+
+        req.on('close', () => clearInterval(timer));
         return;
       }
 
@@ -98,33 +171,8 @@ export function createLyricsServer(options = {}) {
           return;
         }
 
-        const [lyricsData, ytData] = await Promise.all([
-          fetchLyrics({ song, artist, cacheFile, fetchImpl }),
-          resolveYouTubeMusicUrl({ song, artist, fetchImpl }),
-        ]);
-
-        const matchLineIndex = findMatchingLineIndex(lyricsData.lyrics, lyric);
-
-        await history.add({
-          song: lyricsData.song || song,
-          artist: lyricsData.artist || artist,
-          lyric,
-          youtubeMusicUrl: ytData.url,
-        });
-
-        sendJson(res, 200, {
-          song: lyricsData.song || song,
-          artist: lyricsData.artist || artist,
-          album: lyricsData.album,
-          durationSeconds: lyricsData.durationSeconds,
-          lyric,
-          matchLineIndex,
-          lyrics: lyricsData.lyrics,
-          source: lyricsData.source,
-          cached: lyricsData.cached,
-          youtubeMusicUrl: ytData.url,
-          isDirectWatch: ytData.isDirectWatch,
-        });
+        const payload = await resolveSongPayload({ song, artist, lyric });
+        sendJson(res, 200, payload);
         return;
       }
 

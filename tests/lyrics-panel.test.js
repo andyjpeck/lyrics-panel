@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import { findMatchingLineIndex } from '../sidecars/lyrics/lib/lyrics.js';
 import { createHistoryStore } from '../sidecars/lyrics/lib/history.js';
+import { createCurrentSongStore } from '../sidecars/lyrics/lib/current.js';
 import {
   resolveYouTubeMusicUrl,
   clearVideoIdCache,
@@ -144,6 +145,18 @@ test('HTTP server serves song lyrics, records history, and validates open-ytmusi
     });
     assert.equal(goodOpen.status, 200);
     assert.deepEqual(openedUrls, [songJson.youtubeMusicUrl]);
+
+    const currentStore = createCurrentSongStore(path.join(tmpDir, 'current.json'));
+    await currentStore.set({
+      song: 'Imagine',
+      artist: 'John Lennon',
+      lyric: 'Imagine all the people',
+    });
+    const latestRes = await fetch(`${baseUrl}/api/latest`);
+    assert.equal(latestRes.status, 200);
+    const latestJson = await latestRes.json();
+    assert.equal(latestJson.song, 'Imagine');
+    assert.equal(latestJson.matchLineIndex, 0);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(tmpDir, { recursive: true, force: true });

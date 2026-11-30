@@ -25,6 +25,7 @@ async function install() {
   await fs.copyFile(path.join(__dirname, 'plugin.json'), path.join(pluginTargetDir, 'plugin.json'));
   await copyRecursive(path.join(__dirname, 'rules'), path.join(pluginTargetDir, 'rules'));
   await copyRecursive(path.join(__dirname, 'sidecars'), path.join(pluginTargetDir, 'sidecars'));
+  await copyRecursive(path.join(__dirname, 'mcp'), path.join(pluginTargetDir, 'mcp'));
 
   const installedSidecarJson = path.join(pluginTargetDir, 'sidecars', 'lyrics', 'sidecar.json');
   const installedServerJs = path.join(pluginTargetDir, 'sidecars', 'lyrics', 'server.js');
@@ -32,8 +33,15 @@ async function install() {
 
   sidecarConfig.command = process.execPath;
   sidecarConfig.args = [installedServerJs];
-
   await fs.writeFile(installedSidecarJson, JSON.stringify(sidecarConfig, null, 2) + '\n', 'utf8');
+
+  const installedMcpJson = path.join(pluginTargetDir, 'mcp_config.json');
+  const installedMcpServerJs = path.join(pluginTargetDir, 'mcp', 'server.js');
+  const mcpConfig = JSON.parse(await fs.readFile(path.join(__dirname, 'mcp_config.json'), 'utf8'));
+
+  mcpConfig.mcpServers['lyrics-panel'].command = process.execPath;
+  mcpConfig.mcpServers['lyrics-panel'].args = [installedMcpServerJs];
+  await fs.writeFile(installedMcpJson, JSON.stringify(mcpConfig, null, 2) + '\n', 'utf8');
 
   console.log(`Installed Lyrics Panel plugin to: ${pluginTargetDir}`);
   console.log('Restart Antigravity to discover and enable the plugin.');
