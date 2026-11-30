@@ -18,6 +18,16 @@ const panels = [panelLyrics, panelHistory];
 
 let currentYouTubeMusicUrl = '';
 
+function apiUrl(subpath) {
+  const path = window.location.pathname || '/';
+  const base = path.endsWith('/') ? path : `${path}/`;
+  return `${base}${subpath.replace(/^\/+/, '')}`;
+}
+
+function apiFetch(subpath, options = {}) {
+  return fetch(apiUrl(subpath), { credentials: 'include', ...options });
+}
+
 function selectTab(selectedTab) {
   tabs.forEach((tab, idx) => {
     const isSelected = tab === selectedTab;
@@ -135,7 +145,7 @@ async function loadSong({ song, artist = '', lyric = '' }) {
     if (artist) params.set('artist', artist);
     if (lyric) params.set('lyric', lyric);
 
-    const res = await fetch(`./api/song?${params.toString()}`);
+    const res = await apiFetch(`api/song?${params.toString()}`);
     if (!res.ok) {
       throw new Error(`Server returned ${res.status}`);
     }
@@ -149,7 +159,7 @@ async function loadSong({ song, artist = '', lyric = '' }) {
 
 async function loadHistory() {
   try {
-    const res = await fetch('./api/history');
+    const res = await apiFetch('api/history');
     const data = await res.json();
     const items = Array.isArray(data.items) ? data.items : [];
 
@@ -202,14 +212,14 @@ async function loadHistory() {
 }
 
 clearHistoryBtn.addEventListener('click', async () => {
-  await fetch('./api/history', { method: 'DELETE' });
+  await apiFetch('api/history', { method: 'DELETE' });
   loadHistory();
 });
 
 ytmBtn.addEventListener('click', async () => {
   if (!currentYouTubeMusicUrl) return;
   try {
-    const res = await fetch('./api/open-ytmusic', {
+    const res = await apiFetch('api/open-ytmusic', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ url: currentYouTubeMusicUrl }),
@@ -223,17 +233,21 @@ ytmBtn.addEventListener('click', async () => {
 });
 
 function subscribeToLiveSelection() {
-  const events = new EventSource('./api/events');
-  events.addEventListener('song-selected', (event) => {
-    try {
-      const data = JSON.parse(event.data);
-      if (data?.song) {
-        loadSong({ song: data.song, artist: data.artist, lyric: data.lyric });
+  try {
+    const events = new EventSource(apiUrl('api/events'), { withCredentials: true });
+    events.addEventListener('song-selected', (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data?.song) {
+          loadSong({ song: data.song, artist: data.artist, lyric: data.lyric });
+        }
+      } catch {
+        // Ignore malformed event payloads
       }
-    } catch {
-      // Ignore malformed event payloads
-    }
-  });
+    });
+  } catch {
+    // SSE unavailable; manual reload still works
+  }
 }
 
 async function init() {
@@ -251,13 +265,17 @@ async function init() {
 
   // Load the most recently selected song from current.json / history.json
   try {
-    const res = await fetch('./api/latest');
+    const res = await apiFetch('api/latest');
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status} from ${apiUrl('api/latest')}`);
+    }
     const data = await res.json();
     if (data?.song) {
       renderLyrics(data);
     }
-  } catch {
-    // Keep default empty state
+  } catch (err) {
+    statusEl.textContent = `Could not load latest lyrics (${err.message})`;
+    statusEl.hidden = false;
   }
 }
 
