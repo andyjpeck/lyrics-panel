@@ -20,7 +20,7 @@ Turn inline song lyrics in Antigravity chat responses into clickable links that 
 Clone the repository and run the installer:
 
 ```bash
-git clone https://github.com/<your-username>/lyrics-panel.git
+git clone https://github.com/andyjpeck/lyrics-panel.git
 cd lyrics-panel
 node install.mjs
 ```
