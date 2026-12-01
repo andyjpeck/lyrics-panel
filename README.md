@@ -4,10 +4,10 @@ Turn inline song lyrics in Antigravity chat responses into clickable links that 
 
 ## Features
 
-- **Clickable inline lyrics** via `sidecar://lyrics-panel/lyrics/...` links synced live with the bundled `lyrics_select_song` MCP tool
+- **Clickable inline lyrics** via `sidecar://lyrics-panel/lyrics/...&auto_open=false` links synced live with the bundled `lyrics_select_song` MCP tool (stays closed until clicked)
 - **Complete song lyrics** fetched live from [LRCLIB](https://lrclib.net/) (with [lyrics.ovh](https://lyrics.ovh/) fallback) and cached locally — no API key required
 - **Matched lyric highlighting** that scrolls directly to the quoted line
-- **One-click YouTube Music autoplay** resolving the track URL and opening it in your default browser
+- **YouTube Music or Spotify support** — one-time setup during `node install.mjs` (or on first panel open) to choose **YouTube Music** (with configurable autoplay) or **Spotify**, plus a **Settings** tab to change preferences anytime
 - **History tab** tracking songs displayed in the side panel
 
 ## Requirements

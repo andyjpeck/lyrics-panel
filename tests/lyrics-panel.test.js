@@ -7,8 +7,10 @@ import path from 'node:path';
 import { findMatchingLineIndex } from '../sidecars/lyrics/lib/lyrics.js';
 import { createHistoryStore } from '../sidecars/lyrics/lib/history.js';
 import { createCurrentSongStore } from '../sidecars/lyrics/lib/current.js';
+import { createSettingsStore } from '../sidecars/lyrics/lib/settings.js';
 import {
   resolveYouTubeMusicUrl,
+  resolvePlaybackUrl,
   clearVideoIdCache,
 } from '../sidecars/lyrics/lib/ytmusic.js';
 import { createLyricsServer } from '../sidecars/lyrics/server.js';
@@ -157,8 +159,100 @@ test('HTTP server serves song lyrics, records history, and validates open-ytmusi
     const latestJson = await latestRes.json();
     assert.equal(latestJson.song, 'Imagine');
     assert.equal(latestJson.matchLineIndex, 0);
+
+    // Settings API: default -> switch to Spotify -> switch to YouTube Music with autoplay=false
+    const initSettings = await (await fetch(`${baseUrl}/api/settings`)).json();
+    assert.equal(initSettings.platform, 'youtube_music');
+    assert.equal(initSettings.autoplay, true);
+    assert.equal(initSettings.configured, false);
+
+    const putSpotify = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: 'spotify', autoplay: false }),
+    });
+    assert.equal(putSpotify.status, 200);
+    const spotifySettings = await putSpotify.json();
+    assert.equal(spotifySettings.platform, 'spotify');
+    assert.equal(spotifySettings.configured, true);
+
+    const openSpotify = await fetch(`${baseUrl}/api/open-music`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'https://open.spotify.com/track/7pKfPomDEeI4TPT6EOYjn9' }),
+    });
+    assert.equal(openSpotify.status, 200);
+
+    const putYtmNoAuto = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ platform: 'youtube_music', autoplay: false }),
+    });
+    assert.equal(putYtmNoAuto.status, 200);
+    const noAutoSong = await (
+      await fetch(`${baseUrl}/api/song?song=Imagine&artist=John%20Lennon`)
+    ).json();
+    assert.equal(noAutoSong.playbackUrl, 'https://music.youtube.com/watch?v=YkgkThdzX-8');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('resolvePlaybackUrl supports YouTube Music autoplay toggle and Spotify Odesli resolution', async () => {
+  clearVideoIdCache();
+
+  const mockFetch = async (url) => {
+    if (String(url).startsWith('https://www.youtube.com/results')) {
+      return new Response('{"videoId":"dQw4w9WgXcQ"}', { status: 200 });
+    }
+    if (String(url).startsWith('https://api.song.link/v1-alpha.1/links')) {
+      return new Response(
+        JSON.stringify({
+          linksByPlatform: {
+            spotify: { url: 'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT' },
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+    return new Response('', { status: 404 });
+  };
+
+  const ytmNoAuto = await resolvePlaybackUrl({
+    song: 'Never Gonna Give You Up',
+    artist: 'Rick Astley',
+    platform: 'youtube_music',
+    autoplay: false,
+    fetchImpl: mockFetch,
+  });
+  assert.equal(ytmNoAuto.url, 'https://music.youtube.com/watch?v=dQw4w9WgXcQ');
+
+  const spotifyDirect = await resolvePlaybackUrl({
+    song: 'Never Gonna Give You Up',
+    artist: 'Rick Astley',
+    platform: 'spotify',
+    fetchImpl: mockFetch,
+  });
+  assert.equal(spotifyDirect.isDirectTrack, true);
+  assert.equal(
+    spotifyDirect.url,
+    'https://open.spotify.com/track/4cOdK2wGLETKBW3PvgPWqT'
+  );
+});
+
+test('settings store persists platform and autoplay and rejects invalid platforms', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lyrics-settings-'));
+  const store = createSettingsStore(path.join(tmpDir, 'settings.json'));
+
+  const initial = await store.get();
+  assert.equal(initial.configured, false);
+
+  await store.update({ platform: 'spotify', autoplay: false });
+  const updated = await store.get();
+  assert.deepEqual(updated, { platform: 'spotify', autoplay: false, configured: true });
+
+  await assert.rejects(() => store.update({ platform: 'apple_music' }), /Invalid platform/);
+
+  await fs.rm(tmpDir, { recursive: true, force: true });
 });

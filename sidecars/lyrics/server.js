@@ -4,10 +4,13 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { fetchLyrics, findMatchingLineIndex } from './lib/lyrics.js';
-import { resolveYouTubeMusicUrl } from './lib/ytmusic.js';
+import { resolvePlaybackUrl } from './lib/ytmusic.js';
 import { createHistoryStore } from './lib/history.js';
 import { createCurrentSongStore } from './lib/current.js';
+import { createSettingsStore } from './lib/settings.js';
 import { openInBrowser } from './lib/open-browser.js';
+
+const ALLOWED_MUSIC_HOSTS = new Set(['music.youtube.com', 'open.spotify.com']);
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -77,15 +80,24 @@ export function createLyricsServer(options = {}) {
   const cacheFile = path.join(dataDir, 'lyrics-cache.json');
   const historyFile = path.join(dataDir, 'history.json');
   const currentFile = path.join(dataDir, 'current.json');
+  const settingsFile = path.join(dataDir, 'settings.json');
   const history = createHistoryStore(historyFile);
   const currentStore = createCurrentSongStore(currentFile);
+  const settingsStore = createSettingsStore(settingsFile);
   const fetchImpl = options.fetchImpl || fetch;
   const openBrowserImpl = options.openBrowserImpl || openInBrowser;
 
   async function resolveSongPayload({ song, artist = '', lyric = '' }) {
-    const [lyricsData, ytData] = await Promise.all([
+    const settings = await settingsStore.get();
+    const [lyricsData, playbackData] = await Promise.all([
       fetchLyrics({ song, artist, cacheFile, fetchImpl }),
-      resolveYouTubeMusicUrl({ song, artist, fetchImpl }),
+      resolvePlaybackUrl({
+        song,
+        artist,
+        platform: settings.platform,
+        autoplay: settings.autoplay,
+        fetchImpl,
+      }),
     ]);
 
     const matchLineIndex = findMatchingLineIndex(lyricsData.lyrics, lyric);
@@ -94,7 +106,7 @@ export function createLyricsServer(options = {}) {
       song: lyricsData.song || song,
       artist: lyricsData.artist || artist,
       lyric,
-      youtubeMusicUrl: ytData.url,
+      youtubeMusicUrl: playbackData.url,
     });
 
     return {
@@ -107,8 +119,12 @@ export function createLyricsServer(options = {}) {
       lyrics: lyricsData.lyrics,
       source: lyricsData.source,
       cached: lyricsData.cached,
-      youtubeMusicUrl: ytData.url,
-      isDirectWatch: ytData.isDirectWatch,
+      platform: playbackData.platform,
+      autoplay: settings.autoplay,
+      playbackUrl: playbackData.url,
+      isDirectTrack: playbackData.isDirectTrack,
+      youtubeMusicUrl: playbackData.url,
+      isDirectWatch: playbackData.isDirectTrack,
     };
   }
 
@@ -188,7 +204,31 @@ export function createLyricsServer(options = {}) {
         return;
       }
 
-      if (req.method === 'POST' && url.pathname === '/api/open-ytmusic') {
+      if (req.method === 'GET' && url.pathname === '/api/settings') {
+        const settings = await settingsStore.get();
+        sendJson(res, 200, settings);
+        return;
+      }
+
+      if (req.method === 'PUT' && url.pathname === '/api/settings') {
+        const body = await readJsonBody(req);
+        try {
+          const updated = await settingsStore.update({
+            platform: body?.platform,
+            autoplay: body?.autoplay,
+            configured: true,
+          });
+          sendJson(res, 200, updated);
+        } catch (err) {
+          sendJson(res, 400, { error: err?.message || 'Invalid settings' });
+        }
+        return;
+      }
+
+      if (
+        req.method === 'POST' &&
+        (url.pathname === '/api/open-music' || url.pathname === '/api/open-ytmusic')
+      ) {
         const body = await readJsonBody(req);
         const targetUrl = String(body?.url || '');
         let parsed;
@@ -201,10 +241,10 @@ export function createLyricsServer(options = {}) {
 
         if (
           parsed.protocol !== 'https:' ||
-          parsed.hostname !== 'music.youtube.com'
+          !ALLOWED_MUSIC_HOSTS.has(parsed.hostname)
         ) {
           sendJson(res, 400, {
-            error: 'Only https://music.youtube.com URLs are allowed',
+            error: 'Only https://music.youtube.com and https://open.spotify.com URLs are allowed',
           });
           return;
         }

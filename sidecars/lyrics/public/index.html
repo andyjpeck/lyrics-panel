@@ -19,13 +19,35 @@
         <button
           id="ytmusic-btn"
           type="button"
-          class="ytmusic-btn"
+          class="play-btn play-btn--ytmusic"
           disabled
         >
-          <span class="ytmusic-icon" aria-hidden="true">▶</span>
-          <span>Play on YouTube Music</span>
+          <span class="play-icon" aria-hidden="true">▶</span>
+          <span id="play-btn-label">Play on YouTube Music</span>
         </button>
       </header>
+
+      <section id="setup-card" class="setup-card" aria-label="Initial music setup" hidden>
+        <h2 class="setup-title">Choose your music player</h2>
+        <p class="setup-desc">You can change this anytime in the Settings tab.</p>
+        <div class="platform-choices" role="radiogroup" aria-label="Streaming platform">
+          <label class="choice-card">
+            <input type="radio" name="setup-platform" value="youtube_music" checked />
+            <span>YouTube Music</span>
+          </label>
+          <label class="choice-card">
+            <input type="radio" name="setup-platform" value="spotify" />
+            <span>Spotify</span>
+          </label>
+        </div>
+        <label id="setup-autoplay-row" class="switch-row">
+          <span>Autoplay when opening YouTube Music</span>
+          <input id="setup-autoplay" type="checkbox" switch checked />
+        </label>
+        <button id="setup-save-btn" type="button" class="setup-save-btn">
+          Save &amp; Continue
+        </button>
+      </section>
 
       <div class="tabs-bar" role="tablist" aria-label="Lyrics Panel Views">
         <button
@@ -45,6 +67,15 @@
           aria-selected="false"
         >
           History
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-settings"
+          class="tab-btn"
+          aria-selected="false"
+        >
+          Settings
         </button>
       </div>
 
@@ -79,6 +110,43 @@
             </button>
           </div>
           <ul id="history-list" class="history-list"></ul>
+        </section>
+
+        <section
+          id="panel-settings"
+          role="tabpanel"
+          aria-labelledby="tab-settings"
+          hidden
+          class="panel"
+        >
+          <div class="settings-group">
+            <h2 class="settings-heading">Streaming Service</h2>
+            <div class="platform-choices" role="radiogroup" aria-label="Streaming service">
+              <label class="choice-card">
+                <input type="radio" name="settings-platform" value="youtube_music" checked />
+                <span>YouTube Music</span>
+              </label>
+              <label class="choice-card">
+                <input type="radio" name="settings-platform" value="spotify" />
+                <span>Spotify</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-group" id="settings-autoplay-group">
+            <h2 class="settings-heading">Playback</h2>
+            <label class="switch-row">
+              <span>Autoplay on YouTube Music</span>
+              <input id="settings-autoplay" type="checkbox" switch checked />
+            </label>
+          </div>
+
+          <p id="settings-spotify-note" class="settings-note" hidden>
+            Spotify opens directly to the track page; browser autoplay is not supported by Spotify Web Player.
+          </p>
+          <p id="settings-saved-msg" class="settings-saved" aria-live="polite" hidden>
+            Settings saved
+          </p>
         </section>
       </main>
     </div>
