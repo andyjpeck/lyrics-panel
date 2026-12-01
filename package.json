@@ -1,7 +1,7 @@
 {
   "name": "lyrics-panel",
   "version": "1.0.0",
-  "description": "Antigravity UI plugin that turns inline song lyrics into clickable links opening a side panel with complete lyrics and YouTube Music autoplay.",
+  "description": "Antigravity UI plugin that turns inline song lyrics into clickable links opening a side panel with complete lyrics and YouTube Music or Spotify playback.",
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",

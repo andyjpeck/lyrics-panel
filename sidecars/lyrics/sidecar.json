@@ -1,6 +1,6 @@
 {
   "display_name": "Lyrics Panel",
-  "description": "Displays complete song lyrics, highlights the clicked lyric, tracks song history, and provides one-click YouTube Music autoplay.",
+  "description": "Displays complete song lyrics, highlights the clicked lyric, tracks song history, and provides one-click YouTube Music or Spotify playback.",
   "command": "node",
   "args": [
     "server.js"

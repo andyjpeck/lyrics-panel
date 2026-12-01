@@ -20,7 +20,7 @@ const TOOLS = [
   {
     name: 'lyrics_select_song',
     description:
-      'Set the active song and lyric for the Lyrics Panel sidecar so clicking the lyric link in chat opens its full lyrics and YouTube Music button.',
+      'Set the active song and lyric for the Lyrics Panel sidecar so clicking the lyric link in chat opens its full lyrics and YouTube Music or Spotify button.',
     inputSchema: {
       type: 'object',
       properties: {
