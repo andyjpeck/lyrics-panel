@@ -1,6 +1,7 @@
 const titleEl = document.getElementById('song-title');
 const subtitleEl = document.getElementById('song-subtitle');
 const playBtn = document.getElementById('ytmusic-btn');
+const playBtnIcon = document.getElementById('play-btn-icon');
 const playBtnLabel = document.getElementById('play-btn-label');
 const statusEl = document.getElementById('lyrics-status');
 const lyricsContentEl = document.getElementById('lyrics-content');
@@ -17,16 +18,11 @@ const historyListEl = document.getElementById('history-list');
 const historyCountEl = document.getElementById('history-count');
 const clearHistoryBtn = document.getElementById('clear-history-btn');
 
-const setupCard = document.getElementById('setup-card');
-const setupPlatformInputs = Array.from(document.querySelectorAll('input[name="setup-platform"]'));
-const setupAutoplayRow = document.getElementById('setup-autoplay-row');
-const setupAutoplayInput = document.getElementById('setup-autoplay');
-const setupSaveBtn = document.getElementById('setup-save-btn');
-
 const settingsPlatformInputs = Array.from(document.querySelectorAll('input[name="settings-platform"]'));
 const settingsAutoplayGroup = document.getElementById('settings-autoplay-group');
 const settingsAutoplayInput = document.getElementById('settings-autoplay');
 const settingsSpotifyNote = document.getElementById('settings-spotify-note');
+const settingsConfirmBtn = document.getElementById('settings-confirm-btn');
 const settingsSavedMsg = document.getElementById('settings-saved-msg');
 
 const tabs = [tabLyrics, tabHistory, tabSettings];
@@ -39,9 +35,7 @@ let savedMsgTimer = null;
 
 // Expose switch ARIA role when native <input type="checkbox" switch> is unsupported
 if (!('switch' in HTMLInputElement.prototype)) {
-  [setupAutoplayInput, settingsAutoplayInput].forEach((input) => {
-    input.setAttribute('role', 'switch');
-  });
+  settingsAutoplayInput.setAttribute('role', 'switch');
 }
 
 function apiUrl(subpath) {
@@ -93,9 +87,21 @@ panels.forEach((panel, idx) => {
 });
 
 function updatePlayButtonAppearance() {
+  if (!currentSettings.configured) {
+    playBtn.classList.add('play-btn--setup');
+    playBtn.classList.remove('play-btn--spotify', 'play-btn--ytmusic');
+    playBtnIcon.textContent = '⚙';
+    playBtnLabel.textContent = 'Setup press to play';
+    playBtn.disabled = false;
+    return;
+  }
+
   const isSpotify = currentSettings.platform === 'spotify';
+  playBtn.classList.remove('play-btn--setup');
   playBtn.classList.toggle('play-btn--spotify', isSpotify);
   playBtn.classList.toggle('play-btn--ytmusic', !isSpotify);
+  playBtnIcon.textContent = '▶';
+  playBtn.disabled = !currentPlaybackUrl;
 
   if (isSpotify) {
     playBtnLabel.textContent = 'Open in Spotify';
@@ -110,19 +116,13 @@ function syncSettingsUi(settings) {
   currentSettings = settings;
   const isSpotify = settings.platform === 'spotify';
 
-  setupCard.hidden = Boolean(settings.configured);
-  setupPlatformInputs.forEach((input) => {
-    input.checked = input.value === settings.platform;
-  });
-  setupAutoplayInput.checked = Boolean(settings.autoplay);
-  setupAutoplayRow.hidden = isSpotify;
-
   settingsPlatformInputs.forEach((input) => {
     input.checked = input.value === settings.platform;
   });
   settingsAutoplayInput.checked = Boolean(settings.autoplay);
   settingsAutoplayGroup.hidden = isSpotify;
   settingsSpotifyNote.hidden = !isSpotify;
+  settingsConfirmBtn.hidden = Boolean(settings.configured);
 
   updatePlayButtonAppearance();
 }
@@ -135,7 +135,7 @@ function showSavedFeedback() {
   }, 1800);
 }
 
-async function saveSettings({ platform, autoplay }, { showFeedback = false } = {}) {
+async function saveSettings({ platform, autoplay }, { showFeedback = false, returnToLyrics = false } = {}) {
   const res = await apiFetch('api/settings', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -148,23 +148,19 @@ async function saveSettings({ platform, autoplay }, { showFeedback = false } = {
     showSavedFeedback();
   }
   if (currentSongQuery) {
-    await loadSong(currentSongQuery, { switchToLyrics: false });
+    await loadSong(currentSongQuery, { switchToLyrics: returnToLyrics });
+  } else if (returnToLyrics) {
+    selectTab(tabLyrics);
   }
 }
 
-setupPlatformInputs.forEach((input) => {
-  input.addEventListener('change', () => {
-    setupAutoplayRow.hidden = input.value === 'spotify';
-  });
-});
-
-setupSaveBtn.addEventListener('click', async () => {
+settingsConfirmBtn.addEventListener('click', async () => {
   const selected =
-    setupPlatformInputs.find((input) => input.checked)?.value || 'youtube_music';
-  await saveSettings({
-    platform: selected,
-    autoplay: setupAutoplayInput.checked,
-  });
+    settingsPlatformInputs.find((input) => input.checked)?.value || 'youtube_music';
+  await saveSettings(
+    { platform: selected, autoplay: settingsAutoplayInput.checked },
+    { showFeedback: true, returnToLyrics: true }
+  );
 });
 
 settingsPlatformInputs.forEach((input) => {
@@ -261,7 +257,9 @@ async function loadSong({ song, artist = '', lyric = '' }, { switchToLyrics = tr
   }
   titleEl.textContent = song;
   subtitleEl.textContent = artist || 'Loading…';
-  playBtn.disabled = true;
+  if (currentSettings.configured) {
+    playBtn.disabled = true;
+  }
   statusEl.textContent = 'Fetching complete lyrics and music link…';
   statusEl.hidden = false;
   lyricsContentEl.replaceChildren();
@@ -344,6 +342,10 @@ clearHistoryBtn.addEventListener('click', async () => {
 });
 
 playBtn.addEventListener('click', async () => {
+  if (!currentSettings.configured) {
+    selectTab(tabSettings);
+    return;
+  }
   if (!currentPlaybackUrl) return;
   try {
     const res = await apiFetch('api/open-music', {

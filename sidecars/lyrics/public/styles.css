@@ -161,6 +161,15 @@ body {
   background: var(--spotify-green-hover);
 }
 
+.play-btn--setup {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.play-btn--setup:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
 .play-btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;

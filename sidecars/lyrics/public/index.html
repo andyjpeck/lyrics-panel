@@ -19,35 +19,12 @@
         <button
           id="ytmusic-btn"
           type="button"
-          class="play-btn play-btn--ytmusic"
-          disabled
+          class="play-btn play-btn--setup"
         >
-          <span class="play-icon" aria-hidden="true">▶</span>
-          <span id="play-btn-label">Play on YouTube Music</span>
+          <span class="play-icon" id="play-btn-icon" aria-hidden="true">⚙</span>
+          <span id="play-btn-label">Setup press to play</span>
         </button>
       </header>
-
-      <section id="setup-card" class="setup-card" aria-label="Initial music setup" hidden>
-        <h2 class="setup-title">Choose your music player</h2>
-        <p class="setup-desc">You can change this anytime in the Settings tab.</p>
-        <div class="platform-choices" role="radiogroup" aria-label="Streaming platform">
-          <label class="choice-card">
-            <input type="radio" name="setup-platform" value="youtube_music" checked />
-            <span>YouTube Music</span>
-          </label>
-          <label class="choice-card">
-            <input type="radio" name="setup-platform" value="spotify" />
-            <span>Spotify</span>
-          </label>
-        </div>
-        <label id="setup-autoplay-row" class="switch-row">
-          <span>Autoplay when opening YouTube Music</span>
-          <input id="setup-autoplay" type="checkbox" switch checked />
-        </label>
-        <button id="setup-save-btn" type="button" class="setup-save-btn">
-          Save &amp; Continue
-        </button>
-      </section>
 
       <div class="tabs-bar" role="tablist" aria-label="Lyrics Panel Views">
         <button
@@ -144,6 +121,9 @@
           <p id="settings-spotify-note" class="settings-note" hidden>
             Spotify opens directly to the track page; browser autoplay is not supported by Spotify Web Player.
           </p>
+          <button id="settings-confirm-btn" type="button" class="setup-save-btn" hidden>
+            Save &amp; Back to Lyrics
+          </button>
           <p id="settings-saved-msg" class="settings-saved" aria-live="polite" hidden>
             Settings saved
           </p>
